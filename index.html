@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PACE — Training Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:      #0F1117;
+      --surface: #1A1D27;
+      --surface2:#1F2236;
+      --border:  rgba(255,255,255,0.06);
+      --green:   #00F5A0;
+      --blue:    #0072FF;
+      --text:    #E8EAF0;
+      --muted:   #6B7280;
+      --font:    'IBM Plex Sans', system-ui, sans-serif;
+      --radius:  16px;
+      --sw:      220px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sw);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 26px 14px;
+      position: fixed;
+      top: 0; left: 0;
+      height: 100dvh;
+      z-index: 100;
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .sb-logo {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      padding: 0 8px 28px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sb-logo-mark {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .sb-logo-mark svg { display: block; }
+
+    .sb-section {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 10px 10px;
+      margin-top: 8px;
+    }
+
+    .sb-nav {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sb-nav a {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.18s, color 0.18s;
+    }
+
+    .sb-nav a:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+
+    .sb-nav li.active a {
+      background: rgba(0,245,160,0.10);
+      color: var(--green);
+    }
+
+    .sb-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.8;
+    }
+
+    .sb-nav li.active .sb-icon { opacity: 1; }
+
+    .sb-bottom {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+
+    .user-row:hover { background: rgba(255,255,255,0.04); }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--green) 0%, var(--blue) 100%);
+      flex-shrink: 0;
+    }
+
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-size: 13px; font-weight: 600; }
+    .user-plan { font-size: 11px; color: var(--muted); }
+
+    /* ── HAMBURGER ── */
+    .hamburger {
+      display: none;
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 200;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hamburger span {
+      display: block;
+      width: 18px;
+      height: 2px;
+      background: var(--text);
+      border-radius: 2px;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .hamburger.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+    .hamburger.open span:nth-child(2) { opacity: 0; }
+    .hamburger.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 90;
+    }
+
+    /* ── MAIN ── */
+    .main {
+      flex: 1;
+      margin-left: var(--sw);
+      padding: clamp(22px, 3vw, 36px);
+      overflow-y: auto;
+    }
+
+    /* HEADER */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 28px;
+    }
+
+    .header-greet {
+      font-size: clamp(20px, 2.8vw, 28px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-date {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 15px;
+      transition: background 0.18s;
+    }
+
+    .icon-btn:hover { background: var(--surface2); }
+
+    .avatar-lg {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      cursor: pointer;
+    }
+
+    /* KPI GRID */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: background 0.18s, transform 0.22s;
+    }
+
+    .kpi:hover { background: var(--surface2); transform: translateY(-2px); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .kpi:hover { transform: none; }
+    }
+
+    .kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-icon.green { background: rgba(0,245,160,0.12); }
+    .kpi-icon.blue  { background: rgba(0,114,255,0.12); }
+    .kpi-icon.orange{ background: rgba(255,160,60,0.12); }
+    .kpi-icon.pink  { background: rgba(255,100,150,0.12); }
+
+    .kpi-val {
+      font-size: clamp(22px, 2.8vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1;
+    }
+
+    .kpi-unit {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+
+    .kpi-lbl {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 7px;
+    }
+
+    .kpi-delta {
+      font-size: 12px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .kpi-delta.up   { color: var(--green); }
+    .kpi-delta.down { color: #FF6B6B; }
+
+    /* MID ROW */
+    .mid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      background: rgba(255,255,255,0.05);
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    /* BAR CHART */
+    .chart-legend {
+      display: flex;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .leg {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .leg-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .chart-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 130px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+    }
+
+    .bars {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      width: 100%;
+    }
+
+    .bar {
+      flex: 1;
+      border-radius: 4px 4px 0 0;
+      min-height: 3px;
+      cursor: pointer;
+      transition: opacity 0.18s, filter 0.18s;
+      position: relative;
+    }
+
+    .bar:hover { opacity: 0.75; }
+
+    .bar.km  { background: var(--blue); }
+    .bar.cal { background: var(--green); opacity: 0.5; }
+    .bar.cal:hover { opacity: 0.7; }
+
+    .bar-day { font-size: 11px; color: var(--muted); }
+
+    /* ACTIVITY LIST */
+    .acts {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .act {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+
+    .act:hover { background: rgba(255,255,255,0.04); }
+
+    .act-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .act-ico.run  { background: rgba(0,245,160,0.12); }
+    .act-ico.bike { background: rgba(0,114,255,0.12); }
+    .act-ico.swim { background: rgba(0,200,255,0.12); }
+    .act-ico.gym  { background: rgba(255,160,60,0.12); }
+
+    .act-info { flex: 1; min-width: 0; }
+
+    .act-name {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .act-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .act-stats { text-align: right; }
+    .act-dist  { font-size: 13px; font-weight: 600; }
+    .act-time  { font-size: 11px; color: var(--muted); }
+
+    /* BOTTOM ROW */
+    .bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* GOALS */
+    .goals-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .goal-row {}
+
+    .goal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .goal-name { font-size: 13px; font-weight: 500; }
+
+    .goal-nums { font-size: 12px; color: var(--muted); }
+
+    .goal-track {
+      height: 6px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 50px;
+      overflow: hidden;
+    }
+
+    .goal-fill {
+      height: 100%;
+      border-radius: 50px;
+      transition: width 0.9s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* RECORDS */
+    .records-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .rec {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .rec-type {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .rec-val {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--green);
+    }
+
+    .rec-unit { font-size: 11px; color: var(--muted); font-weight: 400; }
+    .rec-date { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* RESPONSIVE */
+    @media (max-width: 1100px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .mid  { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      :root { --sw: 220px; }
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .overlay.open { display: block; }
+      .hamburger { display: flex; }
+      .main { margin-left: 0; padding-top: 68px; }
+      .bottom { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .records-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-val { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="overlay" id="overlay"></div>
+
+  <button class="hamburger" id="ham" aria-label="Menú">
+    <span></span><span></span><span></span>
+  </button>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-mark">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2 11 L5 4 L8 8 L10 5 L13 11" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      PACE
+    </div>
+
+    <p class="sb-section">Principal</p>
+    <ul class="sb-nav">
+      <li class="active">
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 9L9 2l7 7M4 7v9h3v-5h4v5h3V7"/>
+          </svg>
+          Dashboard
+        </a>
+      </li>
+      <li>
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="9" cy="5" r="3"/><path d="M3 17c0-3 3-5 6-5s6 2 6 5"/>
+            <path d="M13 8c2 0 4 1.5 4 3.5"/>
+          </svg>
+          Entrenamientos
+        </a>
+      </li>
+      <li>
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="2" y="10" width="3" height="6" rx="1"/>
+            <rect x="7" y="6"  width="3" height="10" rx="1"/>
+            <rect x="12" y="2" width="3" height="14" rx="1"/>
+          </svg>
+          Estadísticas
+        </a>
+      </li>
+      <li>
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="9" cy="9" r="7"/>
+            <circle cx="9" cy="9" r="3"/>
+            <line x1="9" y1="2" x2="9" y2="4"/>
+            <line x1="9" y1="14" x2="9" y2="16"/>
+          </svg>
+          Objetivos
+        </a>
+      </li>
+    </ul>
+
+    <p class="sb-section" style="margin-top:16px">Más</p>
+    <ul class="sb-nav">
+      <li>
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3" y="4" width="12" height="12" rx="2"/>
+            <line x1="6" y1="2" x2="6" y2="5"/>
+            <line x1="12" y1="2" x2="12" y2="5"/>
+            <line x1="3" y1="8" x2="15" y2="8"/>
+          </svg>
+          Calendario
+        </a>
+      </li>
+      <li>
+        <a href="#">
+          <svg class="sb-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="9" cy="9" r="2.5"/>
+            <path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.5 3.5l1.5 1.5M13 13l1.5 1.5M3.5 14.5l1.5-1.5M13 5l1.5-1.5"/>
+          </svg>
+          Ajustes
+        </a>
+      </li>
+    </ul>
+
+    <div class="sb-bottom">
+      <div class="user-row">
+        <div class="avatar"></div>
+        <div class="user-info">
+          <div class="user-name">Alex Romero</div>
+          <div class="user-plan">Pro Plan</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <header class="header">
+      <div>
+        <h1 class="header-greet">Buenos días, Alex 👋</h1>
+        <p class="header-date">Semana 22 &nbsp;·&nbsp; 31 de mayo, 2025</p>
+      </div>
+      <div class="header-actions">
+        <div class="icon-btn" title="Notificaciones">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M8 1a5 5 0 0 1 5 5v3l1.5 2H1.5L3 9V6a5 5 0 0 1 5-5z"/>
+            <path d="M6.5 13a1.5 1.5 0 0 0 3 0"/>
+          </svg>
+        </div>
+        <div class="avatar-lg"></div>
+      </div>
+    </header>
+
+    <!-- KPIs -->
+    <div class="kpis" id="kpis"></div>
+
+    <!-- MID -->
+    <div class="mid">
+      <div class="card">
+        <div class="card-title">
+          Actividad semanal
+          <div class="chart-legend">
+            <div class="leg"><div class="leg-dot" style="background:var(--blue)"></div> Km</div>
+            <div class="leg"><div class="leg-dot" style="background:var(--green)"></div> Cal /100</div>
+          </div>
+        </div>
+        <div class="chart-wrap" id="chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Últimas actividades <span class="card-badge">5</span></div>
+        <div class="acts" id="acts"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM -->
+    <div class="bottom">
+      <div class="card">
+        <div class="card-title">Objetivos de mayo</div>
+        <div class="goals-list" id="goals"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Récords personales</div>
+        <div class="records-grid" id="records"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ── DATA ──────────────────────────────────────────────
+    const kpiData = [
+      { icon: '🏃', cls: 'green', val: '64.2', unit: 'km',  lbl: 'Km esta semana',      delta: '+8% vs semana anterior',   dir: 'up' },
+      { icon: '🔥', cls: 'orange',val: '3.840',unit: 'kcal',lbl: 'Calorías quemadas',   delta: '+12% vs semana anterior',  dir: 'up' },
+      { icon: '⚡', cls: 'blue',  val: '4:52', unit: '/km', lbl: 'Ritmo medio',          delta: '3 s más rápido esta sem.', dir: 'up' },
+      { icon: '📍', cls: 'pink',  val: '6',    unit: 'ses.',lbl: 'Sesiones completadas', delta: '−1 vs semana anterior',    dir: 'down'},
+    ];
+
+    const weekData = [
+      { d: 'L', km: 10.2, cal: 580  },
+      { d: 'M', km: 0,    cal: 0    },
+      { d: 'X', km: 14.5, cal: 820  },
+      { d: 'J', km: 8.0,  cal: 450  },
+      { d: 'V', km: 12.3, cal: 700  },
+      { d: 'S', km: 19.2, cal: 1050 },
+      { d: 'D', km: 0,    cal: 0    },
+    ];
+
+    const actData = [
+      { type:'run',  ico:'🏃', name:'Carrera de fondo',   meta:'Hoy · 6:45',  dist:'19.2 km', time:'1h 34m' },
+      { type:'bike', ico:'🚴', name:'Rodada matutina',    meta:'Ayer · 7:00', dist:'42.0 km', time:'1h 18m' },
+      { type:'run',  ico:'🏃', name:'Intervalos 400m ×8', meta:'Jue · 6:30',  dist:'8.0 km',  time:'42 min' },
+      { type:'swim', ico:'🏊', name:'Natación técnica',   meta:'Mié · 7:30',  dist:'2.5 km',  time:'55 min' },
+      { type:'run',  ico:'🏃', name:'Rodaje suave',       meta:'Lun · 6:50',  dist:'10.2 km', time:'52 min' },
+    ];
+
+    const goalData = [
+      { name: 'Kilómetros mensuales',  cur: 218, tot: 280,   color: 'var(--green)' },
+      { name: 'Sesiones completadas',  cur: 22,  tot: 26,    color: 'var(--blue)'  },
+      { name: 'Calorías del mes',      cur: 14200,tot: 18000,color: '#FF8C42'      },
+    ];
+
+    const recData = [
+      { type: '5K',          val: '20:14', unit: 'min', date: '12 mar 2025' },
+      { type: '10K',         val: '42:38', unit: 'min', date: '5 abr 2025'  },
+      { type: 'Media maratón', val: '1:32', unit: 'h',  date: '20 oct 2024' },
+      { type: 'Maratón',     val: '3:18',  unit: 'h',  date: '14 abr 2024' },
+    ];
+
+    // ── RENDER KPIs ───────────────────────────────────────
+    const kpisEl = document.getElementById('kpis');
+    kpiData.forEach(k => {
+      kpisEl.insertAdjacentHTML('beforeend', `
+        <div class="kpi">
+          <div class="kpi-icon ${k.cls}">${k.icon}</div>
+          <div class="kpi-val">${k.val}<span class="kpi-unit">${k.unit}</span></div>
+          <div class="kpi-lbl">${k.lbl}</div>
+          <div class="kpi-delta ${k.dir}">${k.dir === 'up' ? '↑' : '↓'} ${k.delta}</div>
+        </div>
+      `);
+    });
+
+    // ── RENDER CHART ──────────────────────────────────────
+    const maxKm  = Math.max(...weekData.map(d => d.km));
+    const maxCal = Math.max(...weekData.map(d => d.cal));
+    const chartEl = document.getElementById('chart');
+
+    weekData.forEach(d => {
+      const kh = maxKm  > 0 ? Math.round((d.km  / maxKm)  * 110) : 0;
+      const ch = maxCal > 0 ? Math.round((d.cal / maxCal) * 110) : 0;
+      chartEl.insertAdjacentHTML('beforeend', `
+        <div class="bar-col">
+          <div class="bars">
+            <div class="bar km"  style="height:${kh}px" title="${d.km} km"></div>
+            <div class="bar cal" style="height:${ch}px" title="${d.cal} kcal"></div>
+          </div>
+          <span class="bar-day">${d.d}</span>
+        </div>
+      `);
+    });
+
+    // ── RENDER ACTIVITIES ─────────────────────────────────
+    const actsEl = document.getElementById('acts');
+    actData.forEach(a => {
+      actsEl.insertAdjacentHTML('beforeend', `
+        <div class="act">
+          <div class="act-ico ${a.type}">${a.ico}</div>
+          <div class="act-info">
+            <div class="act-name">${a.name}</div>
+            <div class="act-meta">${a.meta}</div>
+          </div>
+          <div class="act-stats">
+            <div class="act-dist">${a.dist}</div>
+            <div class="act-time">${a.time}</div>
+          </div>
+        </div>
+      `);
+    });
+
+    // ── RENDER GOALS ──────────────────────────────────────
+    const goalsEl = document.getElementById('goals');
+    goalData.forEach(g => {
+      const pct = Math.round((g.cur / g.tot) * 100);
+      goalsEl.insertAdjacentHTML('beforeend', `
+        <div class="goal-row">
+          <div class="goal-header">
+            <span class="goal-name">${g.name}</span>
+            <span class="goal-nums">${g.cur.toLocaleString('es')} / ${g.tot.toLocaleString('es')}</span>
+          </div>
+          <div class="goal-track">
+            <div class="goal-fill" style="width:0; background:${g.color}" data-w="${pct}%"></div>
+          </div>
+        </div>
+      `);
+    });
+
+    // Animate fills after paint
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelectorAll('.goal-fill').forEach(el => {
+        el.style.width = el.dataset.w;
+      });
+    }));
+
+    // ── RENDER RECORDS ────────────────────────────────────
+    const recsEl = document.getElementById('records');
+    recData.forEach(r => {
+      recsEl.insertAdjacentHTML('beforeend', `
+        <div class="rec">
+          <div class="rec-type">${r.type}</div>
+          <div class="rec-val">${r.val}<span class="rec-unit"> ${r.unit}</span></div>
+          <div class="rec-date">${r.date}</div>
+        </div>
+      `);
+    });
+
+    // ── SIDEBAR TOGGLE ────────────────────────────────────
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    const ham     = document.getElementById('ham');
+
+    ham.addEventListener('click', () => {
+      const open = sidebar.classList.toggle('open');
+      overlay.classList.toggle('open', open);
+      ham.classList.toggle('open', open);
+    });
+
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+      ham.classList.remove('open');
+    });
+  </script>
+</body>
+</html>
